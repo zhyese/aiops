@@ -1,6 +1,6 @@
 # aiops
 
-OpsEval 公开子集的最小离线评测。只评选择题（含多选），不调用模型 API，不包含上游题库、标准答案或运行结果。需要 Python 3.10+；评分器仅使用标准库。
+OpsEval 公开子集的最小离线评测。支持选择题（含多选）和小范围开放题，不调用模型 API，不包含上游题库、标准答案或运行结果。需要 Python 3.10+；评分器仅使用标准库。
 
 ## 快速开始
 
@@ -27,5 +27,19 @@ python -m unittest discover -s tests -v
 
 - 支持 `choices` 数组、独立字母列和可明确解析的逐行内嵌选项。开放题或无法确认选项的题、无效参考答案分别计入跳过，不悄悄加入评分分母。域名来自源文件名，不等于论文的任务标签。
 - 多选以集合完全匹配为准，顺序无关，不给部分分。缺失或无效预测计入分母；未知或重复 ID 会报错。报告整体及分域正确、错误、缺失、无效计数和准确率。
-- 输出是固定公开快照上的本地选择题结果，不可与官方全量榜单直接比较。真实模型对比请另记模型、版本、提示词及样本选择。开放问答评分、模型调用和 Agent 排障不在此版范围内。
+- 输出是固定公开快照上的本地选择题结果，不可与官方全量榜单直接比较。真实模型对比请另记模型、版本、提示词及样本选择。模型调用和 Agent 排障不在此版范围内。
 - [上游 GitHub](https://github.com/NetManAIOps/OpsEval-Datasets) / [FSE 2025 论文](https://netman.aiops.org/wp-content/uploads/2025/04/OpsEval_FSE_0421.pdf)。上游各处的许可标记不同，确认适用许可前不要再分发题库。
+
+## 开放题评测
+
+第一版仅纳入 `Log Analysis.json` 中可保守识别的文本问答；跳过含选择项、答案形似选项字母或字段无效的记录。它是固定子集，不代表完整 OpsEval 开放题。
+
+```bash
+python opseval_open.py export --data-dir .work/OpsEval/data --split dev > .work/open-questions.jsonl
+# 用独立答题流程填 .work/open-candidates.jsonl，每行 {"id":"<题目 id>","answer":"文本回答"}
+python opseval_open.py prepare-judge --data-dir .work/OpsEval/data --split dev --candidates .work/open-candidates.jsonl > .work/open-judge.jsonl
+# 按 docs/open-rubric.md 人审或评审模型填 .work/open-ratings.jsonl
+python opseval_open.py score --data-dir .work/OpsEval/data --split dev --candidates .work/open-candidates.jsonl --ratings .work/open-ratings.jsonl
+```
+
+答题导出不包含参考答案；只有裁判输入包含参考答案，请保持两路分离，裁判输入不要提交到公开仓库。分维度均分只针对已评分题，同时报告覆盖率及缺失的回答和评分，不用零分补齐。这里采用 [项目自定义三维评分规范](docs/open-rubric.md)，参考 OpsEval 的三个维度，但**不是论文的官方 FAE-Score 实现**。本工具不会替你调用答题或裁判模型。
